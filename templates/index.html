@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Listing Rank Analyser</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #06080d; --card: #0d1017; --card2: #131720; --border: #1a1f2e;
+    --text: #b8bfcc; --muted: #5a6270; --bright: #e8ecf4;
+    --accent: #6366f1; --accent-dim: rgba(99,102,241,0.12);
+    --green: #10b981; --green-dim: rgba(16,185,129,0.10);
+    --red: #ef4444; --red-dim: rgba(239,68,68,0.10);
+    --orange: #f59e0b; --orange-dim: rgba(245,158,11,0.10);
+    --blue: #3b82f6; --purple: #8b5cf6;
+    --font: 'DM Sans', -apple-system, sans-serif;
+    --mono: 'DM Mono', 'SF Mono', monospace;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: var(--bg); color: var(--text); font-family: var(--font); min-height: 100vh; }
+
+  .container { max-width: 760px; margin: 0 auto; padding: 28px 20px; }
+
+  /* Header */
+  .header { margin-bottom: 24px; }
+  .header h1 { font-size: 20px; font-weight: 800; color: var(--bright); letter-spacing: -0.03em; display: flex; align-items: center; gap: 8px; }
+  .header h1::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 14px var(--accent); }
+  .header .sub { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-top: 3px; }
+
+  /* URL Input */
+  .input-row { display: flex; gap: 8px; margin-bottom: 16px; }
+  .input-row input {
+    flex: 1; padding: 12px 16px; background: var(--card); border: 1px solid var(--border);
+    border-radius: 10px; color: var(--bright); font-size: 14px; font-family: var(--font);
+    outline: none; transition: border-color 0.2s;
+  }
+  .input-row input:focus { border-color: var(--accent); }
+  .input-row input::placeholder { color: var(--muted); }
+  .btn {
+    padding: 12px 24px; background: var(--accent); color: #fff; border: none;
+    border-radius: 10px; font-size: 14px; font-weight: 700; cursor: pointer;
+    font-family: var(--font); transition: all 0.2s; white-space: nowrap;
+  }
+  .btn:hover { filter: brightness(1.1); transform: translateY(-1px); }
+  .btn:disabled { background: var(--border); cursor: wait; transform: none; }
+
+  /* Competitor URLs */
+  .comp-section { margin-bottom: 16px; }
+  .comp-toggle {
+    font-size: 12px; color: var(--muted); cursor: pointer; display: flex;
+    align-items: center; gap: 4px; margin-bottom: 8px;
+  }
+  .comp-toggle:hover { color: var(--text); }
+  .comp-urls textarea {
+    width: 100%; padding: 10px 14px; background: var(--card); border: 1px solid var(--border);
+    border-radius: 8px; color: var(--text); font-size: 12px; font-family: var(--mono);
+    outline: none; resize: vertical; min-height: 60px;
+  }
+  .comp-hint { font-size: 10px; color: var(--muted); margin-top: 4px; }
+
+  /* Log */
+  .log-box {
+    background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+    padding: 14px 16px; margin-bottom: 16px; max-height: 220px; overflow-y: auto;
+    font-family: var(--mono); font-size: 11px;
+  }
+  .log-line { margin-bottom: 3px; color: var(--muted); }
+  .log-line .time { color: var(--accent); margin-right: 6px; }
+  .log-line.error { color: var(--red); }
+  .log-working { color: var(--accent); margin-top: 6px; animation: pulse 1.5s ease infinite; }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+  /* Tabs */
+  .tabs {
+    display: flex; gap: 3px; margin-bottom: 16px; background: var(--card);
+    padding: 4px; border-radius: 8px;
+  }
+  .tab-btn {
+    padding: 7px 14px; background: transparent; color: var(--muted); border: none;
+    border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; font-family: var(--font);
+  }
+  .tab-btn.active { background: var(--accent); color: #fff; }
+
+  /* Score ring */
+  .score-ring-wrap { text-align: center; }
+  .score-ring { position: relative; display: inline-block; }
+  .score-ring svg { transform: rotate(-90deg); }
+  .score-ring .inner {
+    position: absolute; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+  }
+  .score-ring .val { font-size: 32px; font-weight: 800; font-family: var(--mono); }
+  .score-ring .label { font-size: 11px; font-weight: 600; color: var(--text); margin-top: 4px; }
+  .score-ring .sub-label { font-size: 10px; color: var(--muted); }
+
+  /* Top scores */
+  .top-scores {
+    background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+    padding: 24px; margin-bottom: 16px; display: flex; justify-content: center;
+    align-items: center; gap: 36px; flex-wrap: wrap;
+  }
+  .mini-scores { display: flex; gap: 24px; }
+  .mini-score { text-align: center; }
+  .mini-score .ring { position: relative; display: inline-block; }
+  .mini-score .ring .inner {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  }
+  .mini-score .ring .val { font-size: 18px; font-weight: 800; font-family: var(--mono); }
+  .mini-score .label { font-size: 10px; font-weight: 600; color: var(--text); margin-top: 4px; }
+  .mini-score .sub-label { font-size: 9px; color: var(--muted); }
+
+  /* Leaderboard */
+  .leaderboard { background: var(--card); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+  .lb-header, .lb-row {
+    display: grid; grid-template-columns: 32px 1fr 56px 56px 56px 56px;
+    gap: 8px; padding: 8px 14px; align-items: center; font-size: 12px;
+  }
+  .lb-header {
+    font-size: 10px; font-weight: 700; color: var(--muted); text-transform: uppercase;
+    letter-spacing: 0.05em; border-bottom: 1px solid var(--border);
+  }
+  .lb-row { border-bottom: 1px solid var(--border); }
+  .lb-row:last-child { border-bottom: none; }
+  .lb-row.yours { background: var(--accent-dim); border-left: 3px solid var(--accent); }
+  .lb-rank { font-family: var(--mono); font-weight: 800; }
+  .lb-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .lb-title .name { font-weight: 600; color: var(--bright); }
+  .lb-title .meta { font-size: 10px; color: var(--muted); }
+  .lb-val { text-align: center; font-family: var(--mono); font-weight: 600; }
+
+  /* Quality bars */
+  .quality-section { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+  .quality-section h3 { font-size: 13px; font-weight: 700; color: var(--bright); margin-bottom: 14px; }
+  .quality-note {
+    font-size: 11px; color: var(--muted); margin-bottom: 14px; padding: 8px 12px;
+    background: var(--bg); border-radius: 6px;
+  }
+  .q-row { margin-bottom: 12px; }
+  .q-row .q-label { display: flex; justify-content: space-between; margin-bottom: 4px; }
+  .q-row .q-label span:first-child { font-size: 12px; font-weight: 500; }
+  .q-row .q-label .q-val { font-size: 11px; font-family: var(--mono); font-weight: 600; }
+  .q-bar { height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; }
+  .q-bar-fill { height: 100%; border-radius: 3px; transition: width 0.6s ease; }
+
+  .vs-table { margin-top: 20px; }
+  .vs-table h4 { font-size: 12px; font-weight: 700; color: var(--bright); margin-bottom: 10px; }
+  .vs-row {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 11px; padding: 5px 0; border-bottom: 1px solid var(--border);
+  }
+  .vs-row:last-child { border: none; }
+  .vs-vals { display: flex; gap: 12px; font-family: var(--mono); }
+  .vs-diff { font-weight: 700; }
+
+  /* Keywords */
+  .kw-section { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin-bottom: 12px; }
+  .kw-section h3 { font-size: 13px; font-weight: 700; margin-bottom: 8px; }
+  .kw-section .kw-note { font-size: 11px; color: var(--muted); margin-bottom: 12px; }
+  .kw-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+  .kw-tag {
+    padding: 4px 10px; border-radius: 5px; font-size: 11px; font-family: var(--mono);
+    border: 1px solid;
+  }
+  .kw-tag.gap { background: var(--red-dim); color: var(--red); border-color: rgba(239,68,68,0.2); }
+  .kw-tag.gap .count { font-size: 9px; color: var(--muted); margin-left: 4px; }
+  .kw-tag.strength { background: var(--green-dim); color: var(--green); border-color: rgba(16,185,129,0.2); }
+
+  .bm25-table { margin-top: 12px; }
+  .bm25-grid {
+    display: grid; grid-template-columns: 1fr 50px 30px 60px;
+    gap: 2px 12px; font-size: 11px;
+  }
+  .bm25-header { font-weight: 700; color: var(--muted); font-size: 10px; text-transform: uppercase; padding-bottom: 6px; }
+
+  /* Recommendations */
+  .rec-item {
+    display: flex; gap: 10px; padding: 12px 14px; background: var(--card);
+    border-radius: 8px; margin-bottom: 6px;
+  }
+  .rec-badge {
+    font-size: 9px; font-weight: 800; font-family: var(--mono); white-space: nowrap;
+    padding: 2px 6px; border-radius: 3px; align-self: flex-start; margin-top: 1px;
+  }
+  .rec-badge.HIGH { color: var(--orange); background: var(--orange-dim); }
+  .rec-badge.MED { color: var(--blue); background: rgba(59,130,246,0.12); }
+  .rec-badge.LOW { color: var(--green); background: var(--green-dim); }
+  .rec-badge.INFO { color: var(--purple); background: rgba(139,92,246,0.12); }
+  .rec-badge.CRITICAL { color: var(--red); background: var(--red-dim); }
+  .rec-text { font-size: 12px; line-height: 1.5; }
+
+  /* Idle state */
+  .idle {
+    background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+    padding: 48px 24px; text-align: center;
+  }
+  .idle .icon { font-size: 36px; margin-bottom: 12px; opacity: 0.5; }
+  .idle h2 { font-size: 15px; font-weight: 700; color: var(--bright); margin-bottom: 6px; }
+  .idle p { font-size: 12px; color: var(--muted); line-height: 1.6; max-width: 380px; margin: 0 auto; }
+  .idle .features { display: flex; gap: 16px; justify-content: center; margin-top: 20px; font-size: 11px; color: var(--muted); }
+  .idle .features .dot { width: 6px; height: 6px; border-radius: 50%; display: inline-block; margin-right: 4px; }
+
+  /* Formula */
+  .formula-bar {
+    margin-top: 16px; padding: 12px; background: var(--card2); border-radius: 8px;
+    font-size: 11px; color: var(--muted); font-family: var(--mono); text-align: center;
+  }
+  .formula-bar strong { color: var(--bright); }
+
+  /* Responsive */
+  @media (max-width: 640px) {
+    .top-scores { flex-direction: column; gap: 20px; }
+    .mini-scores { gap: 16px; }
+    .lb-header, .lb-row { grid-template-columns: 24px 1fr 44px 44px 44px 44px; font-size: 10px; padding: 6px 10px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="container" id="app">
+  <!-- Header -->
+  <div class="header">
+    <h1>Listing Rank Analyser</h1>
+    <div class="sub">R = (0.30·S + 0.25·Q + 0.35·P) × F — paste a URL and let it rip</div>
+  </div>
+
+  <!-- URL Input -->
+  <div class="input-row">
+    <input type="text" id="urlInput" placeholder="Paste any product listing URL (B&Q, Amazon, Screwfix...)" />
+    <button class="btn" id="analyzeBtn" onclick="analyze()">Analyse</button>
+  </div>
+
+  <!-- Optional competitor URLs -->
+  <div class="comp-section">
+    <div class="comp-toggle" onclick="toggleComp()">
+      <span id="compArrow">▸</span> Add competitor URLs manually (optional)
+    </div>
+    <div id="compArea" style="display: none;">
+      <textarea id="compUrls" placeholder="One URL per line (leave empty for auto-discovery)"></textarea>
+      <div class="comp-hint">Leave empty and we'll try to find competitors automatically via search.</div>
+    </div>
+  </div>
+
+  <!-- Log -->
+  <div class="log-box" id="logBox" style="display: none;"></div>
+
+  <!-- Results -->
+  <div id="results" style="display: none;">
+    <!-- Top scores -->
+    <div class="top-scores" id="topScores"></div>
+
+    <!-- Tabs -->
+    <div class="tabs" id="tabs">
+      <button class="tab-btn active" onclick="showTab('leaderboard')">Leaderboard</button>
+      <button class="tab-btn" onclick="showTab('quality')">Quality</button>
+      <button class="tab-btn" onclick="showTab('keywords')">Keywords</button>
+      <button class="tab-btn" onclick="showTab('recs')">Recommendations</button>
+    </div>
+
+    <div id="tab-leaderboard"></div>
+    <div id="tab-quality" style="display: none;"></div>
+    <div id="tab-keywords" style="display: none;"></div>
+    <div id="tab-recs" style="display: none;"></div>
+  </div>
+
+  <!-- Idle -->
+  <div class="idle" id="idle">
+    <div class="icon">⟐</div>
+    <h2>Paste any product listing URL</h2>
+    <p>B&Q, Amazon, Screwfix, Wickes — any marketplace.<br>
+    Scrapes your listing, finds competitors, runs BM25 keyword analysis,
+    and scores everything against the ranking algorithm.</p>
+    <div class="features">
+      <span><span class="dot" style="background: var(--accent);"></span>BM25 Scoring</span>
+      <span><span class="dot" style="background: var(--green);"></span>Competitor Analysis</span>
+      <span><span class="dot" style="background: var(--orange);"></span>Keyword Gaps</span>
+    </div>
+  </div>
+</div>
+
+<script>
+const API = window.location.origin;
+let currentTab = 'leaderboard';
+let resultData = null;
+
+function toggleComp() {
+  const area = document.getElementById('compArea');
+  const arrow = document.getElementById('compArrow');
+  if (area.style.display === 'none') {
+    area.style.display = 'block'; arrow.textContent = '▾';
+  } else {
+    area.style.display = 'none'; arrow.textContent = '▸';
+  }
+}
+
+function showTab(tab) {
+  currentTab = tab;
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => {
+    if (b.textContent.toLowerCase().startsWith(tab.slice(0, 4))) b.classList.add('active');
+  });
+  ['leaderboard', 'quality', 'keywords', 'recs'].forEach(t => {
+    document.getElementById('tab-' + t).style.display = t === tab ? 'block' : 'none';
+  });
+}
+
+function scoreColor(v) {
+  if (v >= 0.8) return 'var(--green)';
+  if (v >= 0.6) return 'var(--orange)';
+  return 'var(--red)';
+}
+
+function ring(val, size, stroke) {
+  const r = (size - stroke) / 2;
+  const c = 2 * Math.PI * r;
+  const col = scoreColor(val);
+  return `<svg width="${size}" height="${size}" style="transform:rotate(-90deg)">
+    <circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="var(--border)" stroke-width="${stroke}"/>
+    <circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="${col}"
+      stroke-width="${stroke}" stroke-dasharray="${c}" stroke-dashoffset="${c*(1-Math.min(val,1))}"
+      stroke-linecap="round" style="transition:stroke-dashoffset 0.8s ease"/>
+  </svg>`;
+}
+
+function addLog(msg, isError = false) {
+  const box = document.getElementById('logBox');
+  box.style.display = 'block';
+  const time = new Date().toLocaleTimeString();
+  box.innerHTML += `<div class="log-line ${isError ? 'error' : ''}"><span class="time">${time}</span>${msg}</div>`;
+  box.scrollTop = box.scrollHeight;
+}
+
+function setWorking(on) {
+  const box = document.getElementById('logBox');
+  const existing = box.querySelector('.log-working');
+  if (existing) existing.remove();
+  if (on) box.innerHTML += `<div class="log-working">● Working...</div>`;
+}
+
+async function analyze() {
+  const url = document.getElementById('urlInput').value.trim();
+  if (!url) return;
+
+  const compText = document.getElementById('compUrls').value.trim();
+  const compUrls = compText ? compText.split('\n').map(u => u.trim()).filter(Boolean) : [];
+
+  document.getElementById('analyzeBtn').disabled = true;
+  document.getElementById('analyzeBtn').textContent = 'Analysing...';
+  document.getElementById('logBox').innerHTML = '';
+  document.getElementById('logBox').style.display = 'block';
+  document.getElementById('results').style.display = 'none';
+  document.getElementById('idle').style.display = 'none';
+
+  addLog(`Starting analysis of ${url.slice(0, 60)}...`);
+  setWorking(true);
+
+  try {
+    const resp = await fetch(`${API}/api/analyze`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url, competitor_urls: compUrls }),
+    });
+
+    const data = await resp.json();
+    setWorking(false);
+
+    if (data.steps) {
+      document.getElementById('logBox').innerHTML = '';
+      data.steps.forEach(s => addLog(s.msg, s.msg.includes('Error')));
+    }
+
+    if (data.error) {
+      addLog(`Error: ${data.error}`, true);
+      document.getElementById('analyzeBtn').disabled = false;
+      document.getElementById('analyzeBtn').textContent = 'Analyse';
+      return;
+    }
+
+    resultData = data;
+    renderResults(data);
+    document.getElementById('results').style.display = 'block';
+
+  } catch (e) {
+    setWorking(false);
+    addLog(`Connection error: ${e.message}`, true);
+  }
+
+  document.getElementById('analyzeBtn').disabled = false;
+  document.getElementById('analyzeBtn').textContent = 'Analyse';
+}
+
+function renderResults(data) {
+  const s = data.scores;
+
+  // Top scores
+  document.getElementById('topScores').innerHTML = `
+    <div class="score-ring-wrap">
+      <div class="score-ring">${ring(s.R, 110, 7)}
+        <div class="inner">
+          <span class="val" style="color:${scoreColor(s.R)}">${(s.R*100).toFixed(0)}</span>
+        </div>
+      </div>
+      <div class="label" style="font-size:12px;font-weight:700;color:var(--bright);margin-top:6px">Overall R Score</div>
+      <div class="sub-label" style="font-size:11px;color:var(--muted)">Rank ${data.my_rank} of ${data.total}</div>
+    </div>
+    <div class="mini-scores">
+      ${['search', 'quality', 'performance'].map(k => {
+        const v = s[k].score;
+        const labels = { search: ['Search', 'BM25'], quality: ['Quality', 'Geo Mean'], performance: ['Perf', 'Bayesian'] };
+        return `<div class="mini-score">
+          <div class="ring">${ring(v, 72, 5)}<div class="inner"><span class="val" style="font-size:18px;font-weight:800;color:${scoreColor(v)};font-family:var(--mono)">${(v*100).toFixed(0)}</span></div></div>
+          <div class="label">${labels[k][0]}</div>
+          <div class="sub-label">${labels[k][1]}</div>
+        </div>`;
+      }).join('')}
+    </div>
+  `;
+
+  // Formula bar
+  document.getElementById('topScores').innerHTML += `
+    <div class="formula-bar" style="width:100%">
+      R = (0.30 × ${(s.search.score*100).toFixed(1)}% + 0.25 × ${(s.quality.score*100).toFixed(1)}% + 0.35 × ${(s.performance.score*100).toFixed(1)}%) = <strong>${(s.R*100).toFixed(1)}%</strong>
+    </div>
+  `;
+
+  // Update tab labels
+  const tabBtns = document.querySelectorAll('.tab-btn');
+  tabBtns[3].textContent = `Recommendations (${data.recommendations.length})`;
+
+  renderLeaderboard(data);
+  renderQuality(data);
+  renderKeywords(data);
+  renderRecs(data);
+  showTab('leaderboard');
+}
+
+function renderLeaderboard(data) {
+  const lb = data.leaderboard;
+  let html = `<div class="leaderboard">
+    <div class="lb-header">
+      <span>#</span><span>Listing</span>
+      <span style="text-align:center">R</span><span style="text-align:center">S</span>
+      <span style="text-align:center">Q</span><span style="text-align:center">P</span>
+    </div>`;
+
+  lb.forEach((item, i) => {
+    html += `<div class="lb-row ${item.is_yours ? 'yours' : ''}">
+      <span class="lb-rank" style="color:${item.is_yours ? 'var(--accent)' : 'var(--muted)'}">#${i+1}</span>
+      <div class="lb-title">
+        <div class="name">${item.is_yours ? '⟐ YOUR LISTING' : (item.brand || item.title.split(' ')[0])}</div>
+        <div class="meta">${item.is_yours ? item.title.slice(0,50) : item.platform + ' · ' + item.price}</div>
+      </div>
+      <div class="lb-val" style="color:${scoreColor(item.R)}">${(item.R*100).toFixed(0)}</div>
+      <div class="lb-val" style="color:${scoreColor(item.S)}">${(item.S*100).toFixed(0)}</div>
+      <div class="lb-val" style="color:${scoreColor(item.Q)}">${(item.Q*100).toFixed(0)}</div>
+      <div class="lb-val" style="color:${scoreColor(item.P)}">${(item.P*100).toFixed(0)}</div>
+    </div>`;
+  });
+
+  html += '</div>';
+  document.getElementById('tab-leaderboard').innerHTML = html;
+}
+
+function renderQuality(data) {
+  const qb = data.scores.quality.breakdown;
+  let html = `<div class="quality-section">
+    <h3>Quality Field Breakdown (Geometric Mean)</h3>
+    <div class="quality-note">Multiplicative scoring — a zero in any field collapses everything. The weakest field matters most.</div>`;
+
+  for (const [key, d] of Object.entries(qb)) {
+    const col = scoreColor(d.ratio);
+    html += `<div class="q-row">
+      <div class="q-label">
+        <span>${d.label}</span>
+        <span class="q-val" style="color:${col}">${d.value} / ${d.ideal} (${(d.ratio*100).toFixed(0)}%)</span>
+      </div>
+      <div class="q-bar"><div class="q-bar-fill" style="width:${d.ratio*100}%;background:${col}"></div></div>
+    </div>`;
+  }
+
+  // Vs competitors
+  if (data.competitors.length > 0) {
+    html += `<div class="vs-table"><h4>vs Competitors</h4>`;
+    for (const [key, d] of Object.entries(qb)) {
+      const compAvg = data.competitors.reduce((s, c) => s + (c.scores.quality.breakdown[key]?.ratio || 0), 0) / data.competitors.length;
+      const diff = d.ratio - compAvg;
+      const diffCol = diff > 0 ? 'var(--green)' : diff < 0 ? 'var(--red)' : 'var(--muted)';
+      html += `<div class="vs-row">
+        <span>${d.label}</span>
+        <div class="vs-vals">
+          <span style="color:var(--muted)">You: ${(d.ratio*100).toFixed(0)}%</span>
+          <span style="color:var(--muted)">Avg: ${(compAvg*100).toFixed(0)}%</span>
+          <span class="vs-diff" style="color:${diffCol}">${diff > 0 ? '+' : ''}${(diff*100).toFixed(0)}%</span>
+        </div>
+      </div>`;
+    }
+    html += '</div>';
+  }
+
+  html += '</div>';
+  document.getElementById('tab-quality').innerHTML = html;
+}
+
+function renderKeywords(data) {
+  const kw = data.keywords;
+  let html = '';
+
+  // Gaps
+  html += `<div class="kw-section">
+    <h3 style="color:var(--red)">Keyword Gaps — competitors have, you don't</h3>
+    <div class="kw-note">Terms used by multiple competitors but missing from your listing. Adding these captures searches you're invisible for.</div>
+    <div class="kw-tags">`;
+  if (kw.gaps.length === 0) {
+    html += '<span style="color:var(--green);font-size:12px">No significant gaps found.</span>';
+  } else {
+    kw.gaps.forEach(g => {
+      html += `<span class="kw-tag gap">${g.term}<span class="count">(${g.used_by}/${g.total})</span></span>`;
+    });
+  }
+  html += '</div></div>';
+
+  // Strengths
+  html += `<div class="kw-section">
+    <h3 style="color:var(--green)">Your Unique Terms — high IDF advantage</h3>
+    <div class="kw-note">Keywords only you have. Maximum IDF value because they're rare in the competitive set.</div>
+    <div class="kw-tags">`;
+  if (kw.strengths.length === 0) {
+    html += '<span style="color:var(--muted);font-size:12px">No unique terms found.</span>';
+  } else {
+    kw.strengths.forEach(s => {
+      html += `<span class="kw-tag strength">${s.term}</span>`;
+    });
+  }
+  html += '</div></div>';
+
+  // BM25 term table
+  const terms = data.scores.search.term_scores;
+  if (terms && Object.keys(terms).length > 0) {
+    html += `<div class="kw-section">
+      <h3>Your BM25 Term Scores</h3>
+      <div class="kw-note">IDF = rarity (higher = better). TF = frequency. BM25 = combined relevance score.</div>
+      <div class="bm25-grid">
+        <div class="bm25-header">Term</div>
+        <div class="bm25-header" style="text-align:right">IDF</div>
+        <div class="bm25-header" style="text-align:right">TF</div>
+        <div class="bm25-header" style="text-align:right">BM25</div>`;
+    for (const [term, d] of Object.entries(terms).slice(0, 20)) {
+      html += `
+        <div style="font-family:var(--mono);padding:2px 0">${term}</div>
+        <div style="font-family:var(--mono);text-align:right;color:${d.idf > 1 ? 'var(--green)' : 'var(--muted)'}">${d.idf}</div>
+        <div style="font-family:var(--mono);text-align:right;color:var(--muted)">${d.tf}</div>
+        <div style="font-family:var(--mono);text-align:right;color:var(--accent);font-weight:600">${d.bm25}</div>`;
+    }
+    html += '</div></div>';
+  }
+
+  document.getElementById('tab-keywords').innerHTML = html;
+}
+
+function renderRecs(data) {
+  let html = '';
+  if (data.recommendations.length === 0) {
+    html = '<div class="quality-section" style="text-align:center;color:var(--green)">Looking good — no major issues found.</div>';
+  } else {
+    data.recommendations.forEach(r => {
+      html += `<div class="rec-item" style="border-left:3px solid ${
+        r.p === 'HIGH' ? 'var(--orange)' : r.p === 'MED' ? 'var(--blue)' : r.p === 'CRITICAL' ? 'var(--red)' : r.p === 'INFO' ? 'var(--purple)' : 'var(--green)'
+      }">
+        <span class="rec-badge ${r.p}">${r.p}</span>
+        <span class="rec-text">${r.t}</span>
+      </div>`;
+    });
+  }
+  document.getElementById('tab-recs').innerHTML = html;
+}
+
+// Enter key
+document.getElementById('urlInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') analyze();
+});
+</script>
+</body>
+</html>
