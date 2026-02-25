@@ -319,6 +319,9 @@ def analyze():
         step(f"Error: {e}"); return jsonify({"error":str(e),"steps":steps}),500
 
 if __name__ == "__main__":
+    import os
+    port = int(os.environ.get("PORT", 5000))
+    debug = os.environ.get("RAILWAY_ENVIRONMENT") is None
     print(f"\n  Playwright: {'✓' if HAS_PLAYWRIGHT else '✗ run: pip install playwright && playwright install chromium'}")
-    print(f"  Open: http://localhost:5000\n")
-    app.run(debug=True, host="0.0.0.0", port=5000)
+    print(f"  Open: http://localhost:{port}\n")
+    app.run(debug=debug, host="0.0.0.0", port=port)
