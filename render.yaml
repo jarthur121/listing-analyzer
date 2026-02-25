@@ -1,0 +1,7 @@
+services:
+  - type: web
+    name: listing-analyzer
+    runtime: docker
+    plan: free
+    autoDeploy: true
+    repo: https://github.com/jarthur121/listing-analyzer
